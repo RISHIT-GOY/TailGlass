@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="obsidian">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TailGlass — Reverse-Tail Extractor</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Hidden SVG filters for genuine liquid-glass optical refraction -->
+  <svg class="svg-defs" aria-hidden="true" width="0" height="0">
+    <defs>
+      <filter id="liquid-refract" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.014 0.022" numOctaves="2" seed="7" result="noise" />
+        <feGaussianBlur in="noise" stdDeviation="2.4" result="smoothNoise" />
+        <feDisplacementMap in="SourceGraphic" in2="smoothNoise" scale="11" xChannelSelector="R" yChannelSelector="G" result="disp" />
+        <feColorMatrix in="disp" type="saturate" values="1.15" />
+      </filter>
+      <filter id="lens-refract-soft" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.009 0.016" numOctaves="2" seed="19" result="noise" />
+        <feGaussianBlur in="noise" stdDeviation="3.5" result="smooth" />
+        <feDisplacementMap in="SourceGraphic" in2="smooth" scale="7" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+      <linearGradient id="chartArcGrad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.95" />
+        <stop offset="55%" stop-color="#60a5fa" stop-opacity="0.9" />
+        <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.4" />
+      </linearGradient>
+      <linearGradient id="chartArcFill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.34" />
+        <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.02" />
+      </linearGradient>
+      <linearGradient id="chartExtGrad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.55" />
+        <stop offset="60%" stop-color="#22d3ee" stop-opacity="0.95" />
+        <stop offset="100%" stop-color="#67e8f9" stop-opacity="1" />
+      </linearGradient>
+      <linearGradient id="chartExtFill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.34" />
+        <stop offset="100%" stop-color="#22d3ee" stop-opacity="0.02" />
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <!-- Living fluid mesh backdrop refracted by every glass surface -->
+  <canvas id="ambient-canvas" aria-hidden="true"></canvas>
+  <div class="ambient-grain" aria-hidden="true"></div>
+  <div class="ambient-vignette" aria-hidden="true"></div>
+
+  <!-- Main frameless glass shell -->
+  <div class="app-shell">
+    <!-- Top draggable glass titlebar -->
+    <header class="titlebar pywebview-drag-region">
+      <div class="brand">
+        <div class="brand-orb" aria-hidden="true">
+          <svg viewBox="0 0 28 28" fill="none">
+            <path d="M5 18.5C5 12.1 10.2 6.5 17 5c1.8 4.4.8 9.2-2.6 12.8C11.7 20.6 8.3 21.8 5 18.5Z" fill="url(#brandG1)" opacity="0.95"/>
+            <path d="M12.5 22.8c4.4.7 9.1-1.9 10.5-6.4-2.5-.4-5.1.3-7.2 2-1.8 1.5-2.9 2.9-3.3 4.4Z" fill="url(#brandG2)" opacity="0.9"/>
+            <defs>
+              <linearGradient id="brandG1" x1="5" y1="5" x2="18" y2="20" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#fff"/>
+                <stop offset="0.5" stop-color="#7dd3fc"/>
+                <stop offset="1" stop-color="#818cf8"/>
+              </linearGradient>
+              <linearGradient id="brandG2" x1="12" y1="16" x2="23" y2="23" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#5eead4"/>
+                <stop offset="1" stop-color="#38bdf8"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <span class="brand-name">TailGlass</span>
+          <span class="brand-tag">Reverse-Tail Extractor</span>
+        </div>
+      </div>
+
+      <div class="titlebar-actions no-drag">
+        <div class="theme-pills" role="group" aria-label="Ambient glass theme">
+          <button class="theme-orb active" data-theme-btn="obsidian" title="Obsidian Tide"></button>
+          <button class="theme-orb" data-theme-btn="glacier" title="Glacier Prism"></button>
+          <button class="theme-orb" data-theme-btn="dusk" title="Amber Dusk"></button>
+        </div>
+
+        <button id="btn-info" class="icon-glass-btn" title="How Reverse Tail Truncation Works" aria-label="How it works">
+          <svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.6"/><path d="M10 9.1v4.2M10 6.7h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+
+        <button id="btn-logs-toggle" class="icon-glass-btn" title="Activity Log" aria-label="Toggle activity log">
+          <svg viewBox="0 0 20 20" fill="none"><path d="M4.5 6h11M4.5 10h11M4.5 14h6.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+
+        <div class="win-controls">
+          <button id="win-min" class="win-btn" aria-label="Minimize">
+            <svg viewBox="0 0 12 12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          </button>
+          <button id="win-max" class="win-btn" aria-label="Maximize">
+            <svg viewBox="0 0 12 12"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1.4" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>
+          </button>
+          <button id="win-close" class="win-btn win-close" aria-label="Close">
+            <svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main dynamic stage -->
+    <main class="stage">
+      <!-- VIEW 1: Drop / Welcome -->
+      <section id="view-drop" class="view active">
+        <div class="hero-drop-wrap">
+          <div id="drop-zone" class="glass-panel liquid-lens drop-zone" data-sheen>
+            <div class="drop-ring-outer" aria-hidden="true"></div>
+            <div class="drop-ring-inner" aria-hidden="true">
+              <svg viewBox="0 0 48 48" fill="none" class="drop-icon">
+                <path d="M24 9v19m0 0l-7.5-7.5M24 28l7.5-7.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M10.5 31.5c0 4.2 3.1 7.5 7.2 7.5h12.6c4.1 0 7.2-3.3 7.2-7.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" opacity="0.82"/>
+                <path d="M35 12h4.5M37.2 9.8v4.4" stroke="#67e8f9" stroke-width="1.8" stroke-linecap="round" opacity="0.75"/>
+              </svg>
+            </div>
+
+            <h1 class="drop-title">Drop a heavy archive to melt it in place</h1>
+            <p class="drop-subtitle">
+              Extracts entries from the tail backward and shrinks the archive with Win32
+              <code>SetEndOfFile</code> as it goes — no 2× free disk space needed.
+            </p>
+
+            <div class="drop-cta-row">
+              <button id="btn-browse-archive" class="liquid-btn primary">
+                <span class="btn-sheen"></span>
+                <svg viewBox="0 0 20 20" fill="none"><path d="M2.8 6.4A1.9 1.9 0 0 1 4.7 4.5h3.2l1.6 1.8h5.8a1.9 1.9 0 0 1 1.9 1.9v5.4a1.9 1.9 0 0 1-1.9 1.9H4.7a1.9 1.9 0 0 1-1.9-1.9V6.4Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+                Choose Archive
+              </button>
+              <button id="btn-browse-session" class="liquid-btn ghost hidden">
+                Resume Journal
+              </button>
+            </div>
+
+            <div class="format-chips">
+              <span class="chip">ZIP &amp; ZIP64</span>
+              <span class="chip">Deflate · Zstd · LZMA · BZip2</span>
+              <span class="chip">Raw Splits (.zip.001)</span>
+              <span class="chip">Uncompressed TAR</span>
+            </div>
+          </div>
+
+          <!-- Paused/resumable sessions strip (populated dynamically) -->
+          <div id="saved-sessions-wrap" class="saved-sessions hidden">
+            <div class="section-micro-label">Resumable Sessions</div>
+            <div id="saved-sessions-list" class="sessions-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: Loading / Indexing -->
+      <section id="view-loading" class="view">
+        <div class="glass-panel loading-card" data-sheen>
+          <div class="liquid-spinner" aria-hidden="true">
+            <div class="spinner-blob b1"></div>
+            <div class="spinner-blob b2"></div>
+          </div>
+          <h2 id="loading-title">Scanning archive tail…</h2>
+          <p id="loading-sub" class="muted">Reading Central Directory &amp; simulating peak disk headroom</p>
+        </div>
+      </section>
+
+      <!-- VIEW 3: Pre-Flight Planner -->
+      <section id="view-plan" class="view">
+        <div class="plan-grid">
+          <!-- Top archive header bar -->
+          <div class="glass-panel plan-header" data-sheen>
+            <div class="archive-meta">
+              <div class="archive-badge" id="plan-format-badge">ZIP64</div>
+              <div class="archive-names">
+                <div class="archive-title-row">
+                  <h2 id="plan-archive-name">Game.zip</h2>
+                  <span id="plan-mode-pill" class="mode-pill hidden">Resuming</span>
+                </div>
+                <div id="plan-archive-sub" class="muted small">100.0 GB · 12,480 files · Deflate</div>
+              </div>
+            </div>
+            <div class="plan-header-actions">
+              <button id="btn-plan-back" class="liquid-btn subtle sm">Change File</button>
+            </div>
+          </div>
+
+          <!-- Left column: Space savings & melt simulation -->
+          <div class="glass-panel plan-main-card" data-sheen>
+            <div class="card-head-row">
+              <div>
+                <div class="section-micro-label">Peak Free Space Required</div>
+                <div class="savings-headline">
+                  <span id="plan-req-tg" class="hero-num">4.82 GB</span>
+                  <span id="plan-saved-pill" class="savings-pill">Saves 96.4 GB</span>
+                </div>
+              </div>
+              <div id="plan-fit-badge" class="fit-pill ok">Fits comfortably</div>
+            </div>
+
+            <!-- Standard vs TailGlass comparison bars -->
+            <div class="compare-bars">
+              <div class="cmp-row">
+                <div class="cmp-label">
+                  <span>Standard Extractor</span>
+                  <strong id="plan-std-label">101.0 GB</strong>
+                </div>
+                <div class="glass-track">
+                  <div id="bar-std" class="track-fill std" style="width: 100%"></div>
+                </div>
+              </div>
+              <div class="cmp-row">
+                <div class="cmp-label">
+                  <span>TailGlass (Reverse-Tail)</span>
+                  <strong id="plan-tg-label">4.82 GB</strong>
+                </div>
+                <div class="glass-track">
+                  <div id="bar-tg" class="track-fill tg" style="width: 12%"></div>
+                  <div id="bar-free-marker" class="free-marker" title="Available free space"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Melt curve chart -->
+            <div class="chart-wrap">
+              <div class="chart-legend">
+                <span><i class="dot arc"></i> Archive shrinking from tail</span>
+                <span><i class="dot ext"></i> Extracted output growing</span>
+              </div>
+              <svg id="melt-chart" viewBox="0 0 560 150" preserveAspectRatio="none" aria-label="Space usage curve"></svg>
+            </div>
+
+            <!-- Warning / bottleneck notice -->
+            <div id="plan-notice" class="notice-strip">
+              <svg viewBox="0 0 20 20" fill="none"><path d="M10 3.2 17.5 16H2.5L10 3.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 8v3.6M10 13.7h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              <span id="plan-notice-text"></span>
+            </div>
+          </div>
+
+          <!-- Right column: Destination, safety buffer, top files & CTA -->
+          <div class="plan-side">
+            <div class="glass-panel side-card" data-sheen>
+              <div class="section-micro-label">Destination Folder</div>
+              <div class="dest-picker">
+                <div id="plan-dest-path" class="dest-path" title="">D:\Games\Extracted</div>
+                <button id="btn-browse-dest" class="icon-glass-btn sm" title="Choose destination folder" aria-label="Browse destination">
+                  <svg viewBox="0 0 20 20" fill="none"><path d="M2.8 6.4A1.9 1.9 0 0 1 4.7 4.5h3.2l1.6 1.8h5.8a1.9 1.9 0 0 1 1.9 1.9v5.4a1.9 1.9 0 0 1-1.9 1.9H4.7a1.9 1.9 0 0 1-1.9-1.9V6.4Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+                </button>
+              </div>
+              <div class="dest-meta-row">
+                <span id="plan-drive-info" class="muted xs">D:\ NTFS · 64.2 GB free</span>
+                <span id="plan-vol-chip" class="mini-chip">Same Drive</span>
+              </div>
+            </div>
+
+            <div class="glass-panel side-card" data-sheen>
+              <div class="slider-head">
+                <span class="section-micro-label">Safety Reserve Buffer</span>
+                <strong id="buffer-val" class="accent-num">1.00 GB</strong>
+              </div>
+              <input id="buffer-slider" class="liquid-slider" type="range" min="0" max="5" step="1" value="2" />
+              <div class="slider-ticks">
+                <span>256M</span><span>512M</span><span>1G</span><span>2G</span><span>4G</span><span>8G</span>
+              </div>
+            </div>
+
+            <div class="glass-panel side-card top-files-card" data-sheen>
+              <div class="section-micro-label">Largest Single Entries</div>
+              <div id="top-files-list" class="top-files-list"></div>
+            </div>
+
+            <div class="cta-stack">
+              <label id="confirm-consume" class="glass-check">
+                <input id="chk-understand" type="checkbox" checked />
+                <span class="check-box"></span>
+                <span>Consume &amp; delete archive in place</span>
+              </label>
+
+              <button id="btn-start" class="liquid-btn primary lg full">
+                <span class="btn-sheen"></span>
+                <span id="btn-start-label">Extract In-Place</span>
+                <svg viewBox="0 0 20 20" fill="none"><path d="M4.5 10h11m0 0-4.2-4.2M15.5 10l-4.2 4.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+
+              <button id="btn-plan-rebuild" class="liquid-btn subtle full hidden">
+                Rebuild Valid Standalone ZIP
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: Live Reverse-Tail Extraction -->
+      <section id="view-extract" class="view">
+        <div class="extract-stack">
+          <div class="glass-panel extract-hero" data-sheen>
+            <div class="extract-top">
+              <div>
+                <div class="status-row">
+                  <span id="live-phase-dot" class="pulse-dot running"></span>
+                  <span id="live-phase-label" class="section-micro-label">Melting Archive Tail</span>
+                </div>
+                <h2 id="live-archive-name">Game.zip</h2>
+              </div>
+              <div class="hero-pct-wrap">
+                <span id="live-pct" class="hero-pct">0.0%</span>
+                <span id="live-eta" class="muted xs">Estimating…</span>
+              </div>
+            </div>
+
+            <!-- Dual Opposing Liquid Bar: Extracted grows from Left, Archive shrinks from Right -->
+            <div class="dual-liquid-container">
+              <div class="dual-labels">
+                <span>Extracted output →</span>
+                <span>← Remaining archive tail</span>
+              </div>
+              <div class="dual-track">
+                <div id="liquid-extracted" class="liquid-bar left" style="width: 0%">
+                  <div class="wave-sheen"></div>
+                </div>
+                <div id="liquid-archive" class="liquid-bar right" style="width: 100%">
+                  <div class="tail-edge" title="Active SetEndOfFile truncation point"></div>
+                  <div class="wave-sheen"></div>
+                </div>
+              </div>
+              <div class="dual-sub-labels">
+                <span id="live-extracted-sub">0 B extracted</span>
+                <span id="live-remaining-sub">0 B remaining</span>
+              </div>
+            </div>
+
+            <div class="current-file-pill">
+              <span class="file-dot"></span>
+              <span id="live-current-file" class="mono-trim">Preparing…</span>
+            </div>
+
+            <!-- 4 live telemetry glass tiles -->
+            <div class="telemetry-grid">
+              <div class="glass-tile">
+                <span class="tile-label">Space Reclaimed</span>
+                <strong id="tile-freed" class="tile-val cyan">0 B</strong>
+                <span id="tile-vols" class="tile-sub">0 volumes deleted</span>
+              </div>
+              <div class="glass-tile">
+                <span class="tile-label">Archive Size Now</span>
+                <strong id="tile-rem" class="tile-val violet">0 B</strong>
+                <span id="tile-orig" class="tile-sub">of 0 B</span>
+              </div>
+              <div class="glass-tile">
+                <span class="tile-label">Throughput</span>
+                <strong id="tile-speed" class="tile-val">0 MB/s</strong>
+                <span id="tile-files" class="tile-sub">0 / 0 files</span>
+              </div>
+              <div class="glass-tile">
+                <span class="tile-label">Destination Free</span>
+                <strong id="tile-free" class="tile-val mint">0 B</strong>
+                <span id="tile-elapsed" class="tile-sub">00:00 elapsed</span>
+              </div>
+            </div>
+
+            <div id="live-message-banner" class="notice-strip info hidden">
+              <svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.5"/><path d="M10 9.1v4.2M10 6.7h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              <span id="live-message-text"></span>
+            </div>
+
+            <div class="extract-actions">
+              <button id="btn-pause" class="liquid-btn subtle">
+                <svg viewBox="0 0 20 20" fill="none"><rect x="6" y="4.5" width="2.8" height="11" rx="1" fill="currentColor"/><rect x="11.2" y="4.5" width="2.8" height="11" rx="1" fill="currentColor"/></svg>
+                Pause Safely
+              </button>
+              <button id="btn-resume" class="liquid-btn primary hidden">
+                <span class="btn-sheen"></span>
+                Resume Extraction
+              </button>
+              <button id="btn-rebuild" class="liquid-btn subtle hidden">
+                Rebuild Valid ZIP
+              </button>
+              <button id="btn-open-dest" class="liquid-btn primary hidden">
+                <span class="btn-sheen"></span>
+                Open Extracted Folder
+              </button>
+              <button id="btn-done-home" class="liquid-btn ghost hidden">
+                Extract Another
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom ambient drive-space strip -->
+    <footer class="drive-strip" id="drive-strip"></footer>
+
+    <!-- Slide-over Activity Log Drawer -->
+    <aside id="log-drawer" class="glass-drawer hidden">
+      <div class="drawer-head">
+        <span>Activity Journal</span>
+        <button id="btn-close-logs" class="icon-glass-btn sm" aria-label="Close log drawer">
+          <svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div id="log-list" class="log-list">
+        <div class="muted xs">No activity yet.</div>
+      </div>
+    </aside>
+
+    <!-- Modal: How Reverse Tail Truncation Works -->
+    <div id="modal-info" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
+      <div class="glass-panel modal-card" data-sheen>
+        <div class="drawer-head">
+          <span id="info-modal-title">How Reverse Tail Truncation Works</span>
+          <button id="btn-close-info" class="icon-glass-btn sm" aria-label="Close modal">
+            <svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <div class="info-steps">
+          <div class="info-step">
+            <div class="step-num">1</div>
+            <div>
+              <strong>Index &amp; Journal First</strong>
+              <p>TailGlass reads the archive directory and writes a crash-safe manifest + tiny checkpoint before modifying a single byte.</p>
+            </div>
+          </div>
+          <div class="info-step">
+            <div class="step-num">2</div>
+            <div>
+              <strong>Peel From the End Backward</strong>
+              <p>Entries are sorted by descending byte offset. Each file is streamed, CRC32-verified, and atomically committed before moving on.</p>
+            </div>
+          </div>
+          <div class="info-step">
+            <div class="step-num">3</div>
+            <div>
+              <strong>Shrink With Win32 <code>SetEndOfFile</code></strong>
+              <p>Once verified, the tail is truncated away (and spent split volumes deleted) — working reliably on NTFS, exFAT, and FAT32.</p>
+            </div>
+          </div>
+          <div class="info-step">
+            <div class="step-num">4</div>
+            <div>
+              <strong>Single-File Limit Notice</strong>
+              <p>A single huge file inside a ZIP still needs temporary space equal to its own size. Solid <code>.7z</code>/<code>.rar</code> and <code>.tar.gz</code> streams cannot be tail-truncated.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Full-window drag overlay -->
+    <div id="drag-overlay" class="drag-overlay hidden">
+      <div class="glass-panel drag-overlay-card">
+        <div class="drop-ring-outer" aria-hidden="true"></div>
+        <h2>Release to inspect archive</h2>
+        <p class="muted">Pre-flight disk check runs safely — nothing is modified yet.</p>
+      </div>
+    </div>
+
+    <!-- Toast banner -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

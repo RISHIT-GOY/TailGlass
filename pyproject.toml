@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tailglass"
+dynamic = ["version"]
+description = "Lightweight Windows liquid-glass archive extractor that eliminates 2x disk space via crash-safe reverse tail truncation."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.14"
+keywords = [
+  "archive",
+  "extractor",
+  "zip",
+  "zip64",
+  "tar",
+  "in-place",
+  "low-disk-space",
+  "reverse-tail-truncation",
+  "windows",
+  "pywebview",
+  "glassmorphism",
+]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Win32 (MS Windows)",
+  "Intended Audience :: End Users/Desktop",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: Microsoft :: Windows :: Windows 10",
+  "Operating System :: Microsoft :: Windows :: Windows 11",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: System :: Archiving",
+  "Topic :: Utilities",
+]
+dependencies = [
+  "pywebview>=6.0,<7.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pyinstaller>=6.20",
+  "pillow>=12.0",
+  "ruff>=0.9",
+]
+
+[tool.setuptools.dynamic]
+version = { attr = "engine.__version__.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["engine*"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+exclude = [".venv", "build", "dist", "TailGlass.spec"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "B", "UP"]
+ignore = ["E501"]

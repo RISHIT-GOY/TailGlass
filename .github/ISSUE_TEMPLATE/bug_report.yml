@@ -1,0 +1,38 @@
+name: Bug Report
+description: Report a crash, extraction error, UI glitch, or space-calculation issue
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear description of the issue.
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Archive format
+      options:
+        - ZIP (Deflate / Stored)
+        - ZIP (BZip2 / LZMA / Zstandard)
+        - ZIP64 (>4 GB)
+        - Raw split (.zip.001 / .tar.001)
+        - Uncompressed TAR
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "Windows 11 24H2, NTFS, TailGlass v1.0.0"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Activity Journal / Error message
+      description: Paste any relevant lines from the Activity Journal drawer (never include private filenames if sensitive).
+      render: text

@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# PyInstaller / Build artifacts (publish EXEs via GitHub Releases, not Git)
+build/
+dist/
+*.exe
+*.manifest
+
+# Runtime extraction sidecar files & temp artifacts
+*.tailglass.manifest.json
+*.tailglass.state.json
+*.tgpart
+*.tmp
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo

@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  test-and-verify:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+
+      - name: Byte-compile source files
+        run: python -m compileall -q app.py engine tests scripts assets
+
+      - name: Lint with Ruff
+        run: ruff check app.py engine tests scripts assets
+
+      - name: Run engine unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Build standalone TailGlass.exe
+        run: |
+          python assets/generate_icon.py
+          pyinstaller --noconfirm --clean TailGlass.spec
+
+      - name: Run headless EXE self-test
+        shell: pwsh
+        run: |
+          $report = "$env:RUNNER_TEMP\tailglass_selftest.json"
+          $proc = Start-Process -FilePath "dist\TailGlass.exe" -ArgumentList "--self-test", "`"$report`"" -Wait -PassThru
+          if (Test-Path $report) { Get-Content $report }
+          if ($proc.ExitCode -ne 0) { exit $proc.ExitCode }
+
+      - name: Upload Windows EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TailGlass-windows-x64
+          path: dist/TailGlass.exe
+          retention-days: 14
